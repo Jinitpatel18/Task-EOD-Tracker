@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
 import { EodReport } from "@/models/EodReport";
 import { EodReportItem } from "@/models/EodReportItem";
 import { getSessionUser } from "@/lib/auth";
+import { isDoneStatus } from "@/lib/workflow";
+import { logActivity } from "@/lib/activity";
 
 // GET /api/employee/eod - Get EOD report for a given date + available assigned tasks
 export async function GET(req: NextRequest) {
@@ -46,7 +48,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Get all assigned tasks for this employee to show in dropdown or pre-fill
-    const assignedTasks = await Task.find({
+    const assignedTasks = await Issue.find({
       assignedTo: user.userId,
     })
       .sort({ updatedAt: -1 })
@@ -161,14 +163,28 @@ export async function POST(req: NextRequest) {
         blockers: it.blockers ? it.blockers.trim() : "",
       });
 
-      // Update the underlying task's status and comment
-      await Task.findOneAndUpdate(
-        { _id: it.taskId, assignedTo: user.userId },
-        {
-          status: it.status,
-          comment: `[EOD ${reportDate}] ${it.workDone.trim()}`,
-        }
-      );
+      // Update the underlying issue's status, comment and completion timestamp
+      const issue = await Issue.findOne({ _id: it.taskId, assignedTo: user.userId });
+      if (!issue) continue;
+
+      const previousStatus = issue.status;
+      issue.status = it.status;
+      issue.comment = `[EOD ${reportDate}] ${it.workDone.trim()}`;
+      issue.completedAt = isDoneStatus(undefined, it.status) ? new Date() : null;
+      await issue.save();
+
+      if (previousStatus !== it.status) {
+        await logActivity({
+          project: issue.project,
+          issue: issue._id,
+          actor: user,
+          action: "status_changed",
+          field: "status",
+          from: previousStatus,
+          to: it.status,
+          message: `moved this issue from ${previousStatus} to ${it.status} in the EOD report for ${reportDate}`,
+        });
+      }
     }
 
     return NextResponse.json({

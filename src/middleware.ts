@@ -2,8 +2,26 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
-const JWT_SECRET = process.env.JWT_SECRET || "super_secret_eod_tracker_jwt_key_2026_xyz987654321";
-const key = new TextEncoder().encode(JWT_SECRET);
+const WORKSPACE_PAGES = ["/projects", "/board", "/backlog", "/issues", "/reports"];
+const WORKSPACE_APIS = [
+  "/api/projects",
+  "/api/issues",
+  "/api/sprints",
+  "/api/board",
+  "/api/reports",
+  "/api/users",
+  "/api/search",
+];
+
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET && process.env.NODE_ENV === "production") {
+  throw new Error("JWT_SECRET must be set in production");
+}
+
+const key = new TextEncoder().encode(
+  JWT_SECRET || "dev_only_insecure_secret_set_JWT_SECRET_in_env"
+);
 const SESSION_COOKIE_NAME = "task_tracker_session";
 
 interface TokenPayload {
@@ -95,6 +113,32 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Workspace pages (Jira-style surface shared by admins and employees)
+  if (WORKSPACE_PAGES.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+    if (!user) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("from", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+    if (!user.isActive) {
+      const response = NextResponse.redirect(new URL("/login?error=account_deactivated", request.url));
+      response.cookies.delete(SESSION_COOKIE_NAME);
+      return response;
+    }
+    return NextResponse.next();
+  }
+
+  // Workspace APIs: any authenticated, active user (project roles are checked per route)
+  if (WORKSPACE_APIS.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized: Please log in" }, { status: 401 });
+    }
+    if (!user.isActive) {
+      return NextResponse.json({ error: "Account deactivated" }, { status: 403 });
+    }
+    return NextResponse.next();
+  }
+
   // Admin API protection
   if (pathname.startsWith("/api/admin")) {
     if (!user || user.role !== "ADMIN") {
@@ -125,6 +169,18 @@ export const config = {
     "/employee/:path*",
     "/api/admin/:path*",
     "/api/employee/:path*",
+    "/projects/:path*",
+    "/board/:path*",
+    "/backlog/:path*",
+    "/issues/:path*",
+    "/reports/:path*",
+    "/api/projects/:path*",
+    "/api/issues/:path*",
+    "/api/sprints/:path*",
+    "/api/board/:path*",
+    "/api/reports/:path*",
+    "/api/users/:path*",
+    "/api/search/:path*",
   ],
 };
 

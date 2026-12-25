@@ -1,9 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
+import { Project } from "@/models/Project";
+import { User } from "@/models/User";
 import { getSessionUser } from "@/lib/auth";
+import { nextIssueKey } from "@/lib/keys";
+import { logActivity } from "@/lib/activity";
+import { isDoneStatus } from "@/lib/workflow";
+import { serializeIssue } from "@/lib/serialize";
 
-// GET /api/admin/tasks - List all tasks with filters & search
+/** Legacy admin endpoints can create issues without a project — fall back to the first project. */
+async function resolveProject(projectKey?: string) {
+  if (projectKey) {
+    const byKey = await Project.findOne({ key: projectKey.toUpperCase() });
+    if (byKey) return byKey;
+  }
+  const existing = await Project.findOne({}).sort({ createdAt: 1 });
+  if (existing) return existing;
+
+  const employees = await User.find({ role: "EMPLOYEE" }).select("_id").lean();
+  return Project.create({
+    name: "General",
+    key: "GEN",
+    description: "Default project for tasks created from the classic task screen.",
+    members: employees.map((e) => ({ user: e._id, role: "MEMBER" })),
+  });
+}
+
+// GET /api/admin/tasks - List all issues with filters & search
 export async function GET(req: NextRequest) {
   try {
     await connectToDatabase();
@@ -15,8 +39,14 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get("search");
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
+    const projectKey = searchParams.get("project");
 
     const query: any = {};
+
+    if (projectKey && projectKey !== "all") {
+      const project = await Project.findOne({ key: projectKey.toUpperCase() }).lean();
+      if (project) query.project = project._id;
+    }
 
     if (employeeId && employeeId !== "all") {
       query.assignedTo = employeeId;
@@ -32,7 +62,7 @@ export async function GET(req: NextRequest) {
 
     if (search && search.trim()) {
       const regex = new RegExp(search.trim(), "i");
-      query.$or = [{ title: regex }, { description: regex }];
+      query.$or = [{ title: regex }, { description: regex }, { key: regex }];
     }
 
     if (startDate || endDate) {
@@ -47,41 +77,26 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const tasks = await Task.find(query)
+    const issues = await Issue.find(query)
       .populate("assignedTo", "name email role isActive")
       .populate("assignedBy", "name email")
+      .populate("project", "key name")
       .sort({ createdAt: -1 })
       .lean();
 
-    const formattedTasks = tasks.map((task: any) => ({
-      id: String(task._id),
-      title: task.title,
-      description: task.description || "",
-      priority: task.priority,
-      status: task.status,
-      assignedTo: task.assignedTo
-        ? {
-            id: String(task.assignedTo._id),
-            name: task.assignedTo.name,
-            email: task.assignedTo.email,
-            isActive: task.assignedTo.isActive,
-          }
-        : null,
-      assignedBy: task.assignedBy
-        ? {
-            id: String(task.assignedBy._id),
-            name: task.assignedBy.name,
-            email: task.assignedBy.email,
-          }
-        : null,
-      assignedDate: task.assignedDate,
-      dueDate: task.dueDate,
-      comment: task.comment || "",
-      createdAt: task.createdAt,
-      updatedAt: task.updatedAt,
-    }));
-
-    return NextResponse.json({ tasks: formattedTasks });
+    return NextResponse.json({
+      tasks: issues.map((issue) => ({
+        ...serializeIssue(issue),
+        assignedTo: issue.assignedTo
+          ? {
+              id: String((issue.assignedTo as any)._id),
+              name: (issue.assignedTo as any).name,
+              email: (issue.assignedTo as any).email,
+              isActive: (issue.assignedTo as any).isActive,
+            }
+          : null,
+      })),
+    });
   } catch (error: any) {
     console.error("Fetch tasks error:", error);
     return NextResponse.json(
@@ -91,7 +106,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/admin/tasks - Create task
+// POST /api/admin/tasks - Create issue
 export async function POST(req: NextRequest) {
   try {
     const admin = await getSessionUser();
@@ -106,7 +121,13 @@ export async function POST(req: NextRequest) {
       priority = "Medium",
       assignedDate,
       dueDate,
-      status = "Pending",
+      status,
+      projectKey,
+      type = "Task",
+      labels = [],
+      storyPoints = null,
+      sprintId = null,
+      parentKey = null,
     } = await req.json();
 
     if (!title || !assignedTo || !assignedDate || !dueDate) {
@@ -118,49 +139,58 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    const task = await Task.create({
-      title: title.trim(),
-      description: description.trim(),
+    const project = await resolveProject(projectKey);
+    const { key, keyNum } = await nextIssueKey(project._id);
+    const workflow = project.workflow;
+    const initialStatus =
+      status || (workflow.length ? workflow[0].name : "Pending");
+
+    const issue = await Issue.create({
+      key,
+      keyNum,
+      project: project._id,
+      type,
+      title: String(title).trim(),
+      description: String(description).trim(),
       priority,
-      status,
+      status: initialStatus,
       assignedTo,
       assignedBy: admin.userId,
+      reporter: admin.userId,
       assignedDate: new Date(assignedDate),
       dueDate: new Date(dueDate),
+      labels: Array.isArray(labels) ? labels : [],
+      storyPoints: storyPoints === null || storyPoints === "" ? null : Number(storyPoints),
+      sprint: sprintId || null,
+      parent: null,
       comment: "",
+      completedAt: isDoneStatus(workflow, initialStatus) ? new Date() : null,
     });
 
-    const populatedTask: any = await Task.findById(task._id)
+    await logActivity({
+      project: project._id,
+      issue: issue._id,
+      actor: admin,
+      action: "created",
+      message: `created ${issue.key}`,
+      meta: { key, title: issue.title },
+    });
+
+    if (parentKey) {
+      const parent = await Issue.findOne({ key: String(parentKey).toUpperCase() });
+      if (parent) {
+        issue.parent = parent._id;
+        await issue.save();
+      }
+    }
+
+    const populated: any = await Issue.findById(issue._id)
       .populate("assignedTo", "name email")
       .populate("assignedBy", "name email")
+      .populate("project", "key name")
       .lean();
 
-    return NextResponse.json(
-      {
-        success: true,
-        task: {
-          id: String(populatedTask._id),
-          title: populatedTask.title,
-          description: populatedTask.description,
-          priority: populatedTask.priority,
-          status: populatedTask.status,
-          assignedTo: {
-            id: String(populatedTask.assignedTo._id),
-            name: populatedTask.assignedTo.name,
-            email: populatedTask.assignedTo.email,
-          },
-          assignedBy: {
-            id: String(populatedTask.assignedBy._id),
-            name: populatedTask.assignedBy.name,
-            email: populatedTask.assignedBy.email,
-          },
-          assignedDate: populatedTask.assignedDate,
-          dueDate: populatedTask.dueDate,
-          createdAt: populatedTask.createdAt,
-        },
-      },
-      { status: 201 }
-    );
+    return NextResponse.json({ success: true, task: serializeIssue(populated) }, { status: 201 });
   } catch (error: any) {
     console.error("Create task error:", error);
     return NextResponse.json(
@@ -169,4 +199,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

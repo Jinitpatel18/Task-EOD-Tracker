@@ -16,6 +16,10 @@ import {
   X,
   ShieldCheck,
   User as UserIcon,
+  FolderKanban,
+  Columns3,
+  ListChecks,
+  BarChart3,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -45,6 +49,13 @@ export default function Sidebar({ role, userName, userEmail }: SidebarProps) {
         .catch(() => {});
     }
   }, [userName]);
+
+  const workspaceLinks = [
+    { label: "Projects", href: "/projects", icon: FolderKanban },
+    { label: "Board", href: "/board", icon: Columns3 },
+    { label: "Backlog", href: "/backlog", icon: ListChecks },
+    { label: "Reports", href: "/reports", icon: BarChart3 },
+  ];
 
   const adminLinks = [
     { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
@@ -115,6 +126,34 @@ export default function Sidebar({ role, userName, userEmail }: SidebarProps) {
 
         {/* Navigation Links */}
         <nav className="mt-6 space-y-1.5">
+          <p className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Issue tracking
+          </p>
+          {workspaceLinks.map((link) => {
+            const Icon = link.icon;
+            const isActive =
+              pathname === link.href || pathname.startsWith(link.href + "/");
+
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setMobileOpen(false)}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-indigo-600 text-white shadow-sm"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                <Icon className={`h-4 w-4 ${isActive ? "text-white" : "text-slate-400"}`} />
+                <span>{link.label}</span>
+              </Link>
+            );
+          })}
+
+          <p className="px-3.5 pb-1 pt-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            {role === "ADMIN" ? "Team" : "My work"}
+          </p>
           {links.map((link) => {
             const Icon = link.icon;
             const isActive =

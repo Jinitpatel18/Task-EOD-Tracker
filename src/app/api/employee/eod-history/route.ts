@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { EodReport } from "@/models/EodReport";
 import { EodReportItem } from "@/models/EodReportItem";
-import "@/models/Task";
+import "@/models/Issue";
 import { getSessionUser } from "@/lib/auth";
 
 export async function GET() {
@@ -30,7 +30,7 @@ export async function GET() {
       if (!itemsMap.has(repId)) itemsMap.set(repId, []);
       itemsMap.get(repId).push({
         id: String(item._id),
-        taskTitle: item.task ? item.task.title : "Task",
+        taskTitle: item.task ? item.task.title : "Issue",
         taskPriority: item.task ? item.task.priority : "Medium",
         workDone: item.workDone,
         status: item.status,

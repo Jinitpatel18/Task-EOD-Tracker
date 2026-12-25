@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
 import { EodReport } from "@/models/EodReport";
 
 export async function GET() {
@@ -29,12 +29,12 @@ export async function GET() {
     ] = await Promise.all([
       User.countDocuments({ role: "EMPLOYEE" }),
       User.countDocuments({ role: "EMPLOYEE", isActive: true }),
-      Task.countDocuments({}),
-      Task.countDocuments({ status: "Pending" }),
-      Task.countDocuments({ status: "In Progress" }),
-      Task.countDocuments({ status: "Completed" }),
-      Task.countDocuments({ status: "Blocked" }),
-      Task.countDocuments({
+      Issue.countDocuments({}),
+      Issue.countDocuments({ status: "Pending" }),
+      Issue.countDocuments({ status: "In Progress" }),
+      Issue.countDocuments({ status: "Completed" }),
+      Issue.countDocuments({ status: "Blocked" }),
+      Issue.countDocuments({
         status: "Completed",
         updatedAt: { $gte: startOfToday, $lte: endOfToday },
       }),

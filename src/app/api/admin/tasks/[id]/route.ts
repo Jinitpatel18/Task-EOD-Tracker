@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
+import { Project } from "@/models/Project";
 import { EodReportItem } from "@/models/EodReportItem";
+import { Comment } from "@/models/Comment";
+import { Activity } from "@/models/Activity";
+import { getSessionUser } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
+import { isDoneStatus } from "@/lib/workflow";
+import { serializeIssue } from "@/lib/serialize";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-// PUT /api/admin/tasks/[id] - Update task
+// PUT /api/admin/tasks/[id] - Update issue
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
@@ -15,55 +22,58 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
     await connectToDatabase();
 
-    const task = await Task.findById(id);
-    if (!task) {
+    const issue = await Issue.findById(id);
+    if (!issue) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
 
-    if (body.title) task.title = body.title.trim();
-    if (typeof body.description === "string") task.description = body.description.trim();
-    if (body.priority) task.priority = body.priority;
-    if (body.status) task.status = body.status;
-    if (body.assignedTo) task.assignedTo = body.assignedTo;
-    if (body.assignedDate) task.assignedDate = new Date(body.assignedDate);
-    if (body.dueDate) task.dueDate = new Date(body.dueDate);
-    if (typeof body.comment === "string") task.comment = body.comment;
+    const project = await Project.findById(issue.project).lean();
+    const previousStatus = issue.status;
 
-    await task.save();
+    if (body.title) issue.title = body.title.trim();
+    if (typeof body.description === "string") issue.description = body.description.trim();
+    if (body.priority) issue.priority = body.priority;
+    if (body.status && body.status !== previousStatus) {
+      const allowed = project?.workflow?.map((s) => s.name) || [];
+      if (allowed.length && !allowed.includes(body.status)) {
+        return NextResponse.json({ error: "Invalid status for this project" }, { status: 400 });
+      }
+      issue.status = body.status;
+      issue.completedAt = isDoneStatus(project?.workflow, body.status) ? new Date() : null;
+    }
+    if (body.assignedTo) issue.assignedTo = body.assignedTo;
+    if (body.assignedDate) issue.assignedDate = new Date(body.assignedDate);
+    if (body.dueDate) issue.dueDate = new Date(body.dueDate);
+    if (typeof body.comment === "string") issue.comment = body.comment;
+    if (Array.isArray(body.labels)) issue.labels = body.labels;
+    if (body.storyPoints !== undefined) {
+      issue.storyPoints =
+        body.storyPoints === null || body.storyPoints === "" ? null : Number(body.storyPoints);
+    }
 
-    const populatedTask: any = await Task.findById(id)
+    await issue.save();
+
+    const user = await getSessionUser();
+    if (user && issue.status !== previousStatus) {
+      await logActivity({
+        project: issue.project,
+        issue: issue._id,
+        actor: user,
+        action: "status_changed",
+        field: "status",
+        from: previousStatus,
+        to: issue.status,
+        message: `moved this issue from ${previousStatus} to ${issue.status}`,
+      });
+    }
+
+    const populated: any = await Issue.findById(id)
       .populate("assignedTo", "name email")
       .populate("assignedBy", "name email")
+      .populate("project", "key name")
       .lean();
 
-    return NextResponse.json({
-      success: true,
-      task: {
-        id: String(populatedTask._id),
-        title: populatedTask.title,
-        description: populatedTask.description,
-        priority: populatedTask.priority,
-        status: populatedTask.status,
-        assignedTo: populatedTask.assignedTo
-          ? {
-              id: String(populatedTask.assignedTo._id),
-              name: populatedTask.assignedTo.name,
-              email: populatedTask.assignedTo.email,
-            }
-          : null,
-        assignedBy: populatedTask.assignedBy
-          ? {
-              id: String(populatedTask.assignedBy._id),
-              name: populatedTask.assignedBy.name,
-              email: populatedTask.assignedBy.email,
-            }
-          : null,
-        assignedDate: populatedTask.assignedDate,
-        dueDate: populatedTask.dueDate,
-        comment: populatedTask.comment || "",
-        updatedAt: populatedTask.updatedAt,
-      },
-    });
+    return NextResponse.json({ success: true, task: serializeIssue(populated) });
   } catch (error: any) {
     console.error("Update task error:", error);
     return NextResponse.json(
@@ -73,21 +83,23 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   }
 }
 
-// DELETE /api/admin/tasks/[id] - Delete task
+// DELETE /api/admin/tasks/[id] - Delete issue and its history
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     await connectToDatabase();
 
-    const task = await Task.findById(id);
-    if (!task) {
+    const issue = await Issue.findById(id);
+    if (!issue) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
 
-    // Clean up associated EodReportItems
-    await EodReportItem.deleteMany({ task: id });
-
-    await Task.findByIdAndDelete(id);
+    await Promise.all([
+      EodReportItem.deleteMany({ task: id }),
+      Comment.deleteMany({ issue: id }),
+      Activity.deleteMany({ issue: id }),
+      Issue.deleteOne({ _id: id }),
+    ]);
 
     return NextResponse.json({
       success: true,

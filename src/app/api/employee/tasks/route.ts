@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
 import { getSessionUser } from "@/lib/auth";
 
 // GET /api/employee/tasks - List assigned tasks for current employee
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
       query.$or = [{ title: regex }, { description: regex }];
     }
 
-    const tasks = await Task.find(query)
+    const tasks = await Issue.find(query)
       .populate("assignedBy", "name email")
       .sort({ dueDate: 1, createdAt: -1 })
       .lean();

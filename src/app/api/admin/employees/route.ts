@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
 import { hashPassword } from "@/lib/auth";
 
 // GET /api/admin/employees - List all employees with task stats
@@ -15,7 +15,7 @@ export async function GET() {
       .lean();
 
     // Aggregate tasks assigned and completed per employee
-    const employeeStats = await Task.aggregate([
+    const employeeStats = await Issue.aggregate([
       {
         $group: {
           _id: "$assignedTo",

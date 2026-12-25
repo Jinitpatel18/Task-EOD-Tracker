@@ -1,12 +1,12 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
-import { TaskStatus } from "./Task";
+import { IssueStatus } from "./Issue";
 
 export interface IEodReportItem extends Document {
   _id: mongoose.Types.ObjectId;
   eodReport: mongoose.Types.ObjectId;
   task: mongoose.Types.ObjectId;
   workDone: string;
-  status: TaskStatus;
+  status: IssueStatus;
   hoursSpent: number;
   blockers?: string;
   createdAt: Date;
@@ -23,8 +23,8 @@ const EodReportItemSchema = new Schema<IEodReportItem>(
     },
     task: {
       type: Schema.Types.ObjectId,
-      ref: "Task",
-      required: [true, "Task reference is required"],
+      ref: "Issue",
+      required: [true, "Issue reference is required"],
       index: true,
     },
     workDone: {
@@ -34,7 +34,6 @@ const EodReportItemSchema = new Schema<IEodReportItem>(
     },
     status: {
       type: String,
-      enum: ["Pending", "In Progress", "Completed", "Blocked"],
       required: [true, "Status is required"],
     },
     hoursSpent: {

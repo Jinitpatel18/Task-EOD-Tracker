@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
 import { getSessionUser } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const tasks = await Task.find(query)
+    const tasks = await Issue.find(query)
       .populate("assignedBy", "name email")
       .sort({ assignedDate: 1 })
       .lean();

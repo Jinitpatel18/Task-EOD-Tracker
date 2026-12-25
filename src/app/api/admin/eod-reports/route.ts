@@ -3,7 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { EodReport } from "@/models/EodReport";
 import { EodReportItem } from "@/models/EodReportItem";
 import "@/models/User";
-import "@/models/Task";
+import "@/models/Issue";
 
 export async function GET(req: NextRequest) {
   try {
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
               priority: item.task.priority,
               currentStatus: item.task.status,
             }
-          : { id: "deleted", title: "Deleted Task", priority: "Low", currentStatus: "Unknown" },
+          : { id: "deleted", title: "Deleted Issue", priority: "Low", currentStatus: "Unknown" },
         workDone: item.workDone,
         status: item.status,
         hoursSpent: item.hoursSpent,

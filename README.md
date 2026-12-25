@@ -53,12 +53,39 @@ A modern, full-stack team task assignment and daily End-of-Day (EOD) progress tr
 
 ---
 
+## 🧩 Jira-Style Workspace (Phases 0–2)
+
+Shared by admins and employees at `/projects`, `/board`, `/backlog`, `/issues/[key]` and `/reports`.
+
+### Issue tracking model
+- **Projects** with a unique key (`SHOP`), members and per-project workflow statuses (todo / active / done categories).
+- **Issues** with generated keys (`SHOP-12`), types (Task/Bug/Story/Sub-task/Epic), priority, labels, story points, sprint, due date, parent issue, watchers, links and attachments.
+- **Comments** with `@mention` resolution (email, local part, full name or first name) and mention tracking.
+- **Activity feed** — every create, status transition, assignment, sprint move, comment and link is recorded with actor and before/after values.
+- **Sprints** — planned → active → completed, with unfinished issues returned to the backlog on completion.
+
+### Workspace screens
+- **Board** — Kanban columns driven by the project workflow, native drag-and-drop status changes, swimlane-free filters (assignee, type, priority, text, "only mine").
+- **Backlog** — group issues by sprint, drag between backlog and sprints, start/complete sprints, create sprints.
+- **Issue detail** — description/comment markdown, sub-tasks, linked issues, attachment links, watch toggle, full activity log and inline field editing.
+- **Reports** — sprint burndown, velocity per sprint, workload per assignee, cycle time, created vs resolved (8 weeks) and top labels.
+- **Global search** — the header search accepts free text or a direct `SHOP-12` key.
+
+### Roles
+Global `ADMIN` is project admin everywhere. Employees get per-project roles: `ADMIN` (settings, delete), `MEMBER` (create/edit/comment/sprint) and `VIEWER` (read only). All project APIs re-check access server-side.
+
 ## 🗄️ Database Models (Mongoose)
 
 1. **User**: `name`, `email`, `passwordHash`, `role` (`ADMIN` | `EMPLOYEE`), `isActive`, `createdAt`, `updatedAt`
-2. **Task**: `title`, `description`, `priority` (`Low` | `Medium` | `High`), `status` (`Pending` | `In Progress` | `Completed` | `Blocked`), `assignedTo` (ref User), `assignedBy` (ref User), `assignedDate`, `dueDate`, `comment`, `timestamps`
-3. **EodReport**: `employee` (ref User), `reportDate` (`YYYY-MM-DD`), `summary`, `submittedAt`, compound unique index on `{ employee: 1, reportDate: 1 }`
-4. **EodReportItem**: `eodReport` (ref EodReport), `task` (ref Task), `workDone`, `status`, `hoursSpent`, `blockers`
+2. **Project**: `name`, `key`, `description`, `issueCounter`, `workflow[]`, `members[]` (`user`, `role`), `lead`
+3. **Issue**: `key`, `keyNum`, `project`, `type`, `title`, `description`, `status`, `priority`, `assignedTo`, `assignedBy`, `reporter`, `assignedDate`, `dueDate`, `labels[]`, `storyPoints`, `sprint`, `parent`, `watchers[]`, `links[]`, `attachments[]`, `completedAt`
+4. **Sprint**: `project`, `name`, `goal`, `status` (`planned` | `active` | `completed`), `startDate`, `endDate`, `completedAt`
+5. **Comment**: `issue`, `author`, `body`, `mentions[]`, `editedAt`
+6. **Activity**: `project`, `issue`, `actor`, `action`, `field`, `from`, `to`, `message`, `meta`
+7. **EodReport**: `employee` (ref User), `reportDate` (`YYYY-MM-DD`), `summary`, `submittedAt`, compound unique index on `{ employee: 1, reportDate: 1 }`
+8. **EodReportItem**: `eodReport` (ref EodReport), `task` (ref Issue), `workDone`, `status`, `hoursSpent`, `blockers`
+
+> The legacy `Task` model was replaced by `Issue`. The classic admin/employee task & EOD screens still work — they now read and write issues (created without a project key they land in the first project, or a new `GEN` project).
 
 ---
 
@@ -99,21 +126,31 @@ NEXT_PUBLIC_APP_NAME="Team Task & EOD Tracker"
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 ```
 
-### 3. Seed the Database
+### 3. Migrate existing task data (only if you already had tasks)
+
+If your database has legacy `tasks` documents, convert them into issues (keys `GEN-1`, `GEN-2`, …) before seeding — the script preserves `_id` so EOD report items keep working:
+
+```bash
+npm run migrate:issues
+```
+
+⚠️ `npm run seed` wipes the database, so run the migration only on data you want to keep.
+
+### 4. Seed the Database
 Populate default users (Admin + 3 employees), initial tasks across calendar dates, and sample EOD reports:
 
 ```bash
 npm run seed
 ```
 
-### 4. Run the Development Server
+### 5. Run the Development Server
 ```bash
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### 5. Production Build
+### 6. Production Build
 ```bash
 npm run build
 npm run start

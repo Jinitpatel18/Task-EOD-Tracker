@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
+import { Project } from "@/models/Project";
 import { getSessionUser } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
+import { isDoneStatus } from "@/lib/workflow";
+import { serializeIssue } from "@/lib/serialize";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-// GET /api/employee/task-detail/:id - Fetch a single task by ID
+// GET /api/employee/task-detail/:id - Fetch a single issue assigned to the caller
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const user = await getSessionUser();
@@ -19,30 +23,22 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     await connectToDatabase();
 
-    const task = await Task.findOne({ _id: id, assignedTo: user.userId })
-      .populate<{ assignedBy: { name: string; email: string } }>("assignedBy", "name email")
+    const issue = await Issue.findOne({ _id: id, assignedTo: user.userId })
+      .populate("assignedBy", "name email")
+      .populate("assignedTo", "name email")
+      .populate("project", "key name")
       .lean();
 
-    if (!task) {
+    if (!issue) {
       return NextResponse.json(
         { error: "Task not found or not assigned to you" },
         { status: 404 }
       );
     }
 
+    const data = serializeIssue(issue);
     return NextResponse.json({
-      task: {
-        id: String(task._id),
-        title: task.title,
-        description: task.description || "",
-        priority: task.priority,
-        status: task.status,
-        assignedDate: task.assignedDate,
-        dueDate: task.dueDate,
-        comment: task.comment || "",
-        assignedBy: task.assignedBy ? task.assignedBy.name : "Admin",
-        updatedAt: task.updatedAt,
-      },
+      task: { ...data, assignedBy: data.reporter?.name || "Admin" },
     });
   } catch (error: any) {
     console.error("Get task error:", error);
@@ -53,7 +49,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   }
 }
 
-// PATCH /api/employee/task-detail/:id - Update task status and comment
+// PATCH /api/employee/task-detail/:id - Move the issue through the project workflow
 export async function PATCH(req: NextRequest, { params }: RouteParams) {
   try {
     const user = await getSessionUser();
@@ -66,36 +62,64 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
     await connectToDatabase();
 
-    const task = await Task.findOne({ _id: id, assignedTo: user.userId });
-    if (!task) {
+    const issue = await Issue.findOne({ _id: id, assignedTo: user.userId });
+    if (!issue) {
       return NextResponse.json(
         { error: "Task not found or not assigned to you" },
         { status: 404 }
       );
     }
 
+    const project = await Project.findById(issue.project).lean();
+    const previousStatus = issue.status;
+
     if (status) {
-      const validStatuses = ["Pending", "In Progress", "Completed", "Blocked"];
-      if (!validStatuses.includes(status)) {
+      const allowed = project?.workflow?.map((s) => s.name) || [];
+      if (allowed.length && !allowed.includes(status)) {
         return NextResponse.json({ error: "Invalid status value" }, { status: 400 });
       }
-      task.status = status;
+      issue.status = status;
+      issue.completedAt = isDoneStatus(project?.workflow, status) ? new Date() : null;
     }
 
     if (typeof comment === "string") {
-      task.comment = comment.trim();
+      issue.comment = comment.trim();
     }
 
-    await task.save();
+    await issue.save();
+
+    if (status && status !== previousStatus) {
+      await logActivity({
+        project: issue.project,
+        issue: issue._id,
+        actor: user,
+        action: "status_changed",
+        field: "status",
+        from: previousStatus,
+        to: status,
+        message: `moved this issue from ${previousStatus} to ${status}`,
+      });
+      if (issue.comment) {
+        await logActivity({
+          project: issue.project,
+          issue: issue._id,
+          actor: user,
+          action: "updated",
+          field: "comment",
+          message: "left a progress note",
+        });
+      }
+    }
 
     return NextResponse.json({
       success: true,
       task: {
-        id: String(task._id),
-        title: task.title,
-        status: task.status,
-        comment: task.comment,
-        updatedAt: task.updatedAt,
+        id: String(issue._id),
+        key: issue.key,
+        title: issue.title,
+        status: issue.status,
+        comment: issue.comment,
+        updatedAt: issue.updatedAt,
       },
     });
   } catch (error: any) {

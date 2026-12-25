@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
 import { EodReport } from "@/models/EodReport";
 import { EodReportItem } from "@/models/EodReportItem";
 import { hashPassword } from "@/lib/auth";
@@ -88,7 +88,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     }
 
     // Clean up or reassign tasks
-    await Task.deleteMany({ assignedTo: id });
+    await Issue.deleteMany({ assignedTo: id });
 
     // Clean up EOD reports & items
     const reports = await EodReport.find({ employee: id }).select("_id");

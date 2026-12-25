@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
 import "@/models/User";
 
 // GET /api/admin/calendar
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const tasks = await Task.find(query)
+    const tasks = await Issue.find(query)
       .populate("assignedTo", "name email role isActive")
       .populate("assignedBy", "name email")
       .sort({ assignedDate: 1 })

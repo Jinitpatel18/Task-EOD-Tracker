@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
 import { EodReport } from "@/models/EodReport";
 import { getSessionUser } from "@/lib/auth";
 
@@ -21,7 +21,7 @@ export async function GET() {
 
     // Calculate end of this week (Sunday)
     const dayOfWeek = now.getDay();
-    const daysUntilEndOfWeek = (7 - dayOfWeek) % 7;
+    const daysUntilEndOfWeek = dayOfWeek === 0 ? 0 : 7 - dayOfWeek;
     const endOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilEndOfWeek, 23, 59, 59, 999);
 
     const [
@@ -34,22 +34,22 @@ export async function GET() {
       todayEodReport,
       recentTasks,
     ] = await Promise.all([
-      Task.countDocuments({ assignedTo: user.userId, status: "Pending" }),
-      Task.countDocuments({ assignedTo: user.userId, status: "In Progress" }),
-      Task.countDocuments({ assignedTo: user.userId, status: "Completed" }),
-      Task.countDocuments({ assignedTo: user.userId, status: "Blocked" }),
-      Task.countDocuments({
+      Issue.countDocuments({ assignedTo: user.userId, status: "Pending" }),
+      Issue.countDocuments({ assignedTo: user.userId, status: "In Progress" }),
+      Issue.countDocuments({ assignedTo: user.userId, status: "Completed" }),
+      Issue.countDocuments({ assignedTo: user.userId, status: "Blocked" }),
+      Issue.countDocuments({
         assignedTo: user.userId,
         dueDate: { $gte: startOfToday, $lte: endOfToday },
         status: { $ne: "Completed" },
       }),
-      Task.countDocuments({
+      Issue.countDocuments({
         assignedTo: user.userId,
         dueDate: { $gte: startOfToday, $lte: endOfWeek },
         status: { $ne: "Completed" },
       }),
       EodReport.findOne({ employee: user.userId, reportDate: todayStr }).lean(),
-      Task.find({ assignedTo: user.userId })
+      Issue.find({ assignedTo: user.userId })
         .populate("assignedBy", "name email")
         .sort({ dueDate: 1, createdAt: -1 })
         .limit(5)

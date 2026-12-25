@@ -3,8 +3,16 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { UserRole } from "@/models/User";
 
-const JWT_SECRET = process.env.JWT_SECRET || "super_secret_eod_tracker_jwt_key_2026_xyz987654321";
-const key = new TextEncoder().encode(JWT_SECRET);
+const JWT_SECRET = process.env.JWT_SECRET;
+
+// Never fall back to a public default in production: it would let anyone forge a session.
+if (!JWT_SECRET && process.env.NODE_ENV === "production") {
+  throw new Error("JWT_SECRET must be set in production");
+}
+
+const key = new TextEncoder().encode(
+  JWT_SECRET || "dev_only_insecure_secret_set_JWT_SECRET_in_env"
+);
 
 export const SESSION_COOKIE_NAME = "task_tracker_session";
 

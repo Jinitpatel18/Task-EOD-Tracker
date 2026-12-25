@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { Task } from "@/models/Task";
+import { Issue } from "@/models/Issue";
+import { Project } from "@/models/Project";
 import { getSessionUser } from "@/lib/auth";
 
 interface RouteParams {
@@ -20,16 +21,18 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
     await connectToDatabase();
 
-    const task = await Task.findOne({ _id: id, assignedTo: user.userId });
+    const task = await Issue.findOne({ _id: id, assignedTo: user.userId });
     if (!task) {
       return NextResponse.json(
-        { error: "Task not found or not assigned to you" },
+        { error: "Issue not found or not assigned to you" },
         { status: 404 }
       );
     }
 
     if (status) {
-      const validStatuses = ["Pending", "In Progress", "Completed", "Blocked"];
+      // Validate status against the project's workflow statuses
+      const project = await Project.findById(task.project).lean();
+      const validStatuses = project?.workflow?.map((s) => s.name) || ["Pending", "In Progress", "Completed", "Blocked"];
       if (!validStatuses.includes(status)) {
         return NextResponse.json({ error: "Invalid status value" }, { status: 400 });
       }

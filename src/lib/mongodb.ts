@@ -27,10 +27,10 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   }
 
   if (!cached.promise) {
+    // The database name comes from MONGODB_URI so Atlas / custom databases are honoured.
     const opts = {
       bufferCommands: false,
       serverSelectionTimeoutMS: 8000,
-      dbName: "task_tracker_db",
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {
