@@ -146,8 +146,8 @@ export default function ProjectsPage() {
 
               <div className="mt-3 flex items-center justify-between">
                 <div className="flex -space-x-1.5">
-                  {project.members.slice(0, 5).map((member) => (
-                    <Avatar key={member.id} name={member.name} size="sm" title={member.name} />
+                  {project.members.slice(0, 5).map((member, idx) => (
+                    <Avatar key={member.id || `${project.id}-${idx}`} name={member.name} size="sm" title={member.name} />
                   ))}
                   {project.members.length > 5 && (
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-600">

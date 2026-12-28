@@ -141,15 +141,17 @@ export function serializeProject(raw: any): ProjectDTO {
     key: p.key,
     description: p.description || "",
     workflow: p.workflow && p.workflow.length ? p.workflow : [],
-    members: (p.members || []).map((m: any) => {
-      const u = m.user && typeof m.user === "object" ? m.user : null;
-      return {
-        id: String(u ? u._id : m.user),
-        name: u?.name || "",
-        email: u?.email || "",
-        role: m.role,
-      };
-    }),
+    members: (p.members || [])
+      .filter((m: any) => m.user != null)
+      .map((m: any) => {
+        const u = m.user && typeof m.user === "object" ? m.user : null;
+        return {
+          id: String(u ? u._id : m.user),
+          name: u?.name || "",
+          email: u?.email || "",
+          role: m.role,
+        };
+      }),
   };
 }
 

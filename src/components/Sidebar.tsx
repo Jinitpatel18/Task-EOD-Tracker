@@ -20,6 +20,7 @@ import {
   Columns3,
   ListChecks,
   BarChart3,
+  Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -62,6 +63,7 @@ export default function Sidebar({ role, userName, userEmail }: SidebarProps) {
     { label: "Employees", href: "/admin/employees", icon: Users },
     { label: "Tasks", href: "/admin/tasks", icon: CheckSquare },
     { label: "EOD Reports", href: "/admin/eod", icon: FileText },
+    { label: "HR & Attendance", href: "/admin/attendance", icon: Clock },
     { label: "Calendar", href: "/admin/calendar", icon: Calendar },
   ];
 
@@ -70,6 +72,7 @@ export default function Sidebar({ role, userName, userEmail }: SidebarProps) {
     { label: "My Tasks", href: "/employee/tasks", icon: CheckSquare },
     { label: "Submit EOD", href: "/employee/eod", icon: FilePlus },
     { label: "EOD History", href: "/employee/history", icon: History },
+    { label: "Attendance", href: "/employee/attendance", icon: Clock },
     { label: "My Calendar", href: "/employee/calendar", icon: Calendar },
   ];
 

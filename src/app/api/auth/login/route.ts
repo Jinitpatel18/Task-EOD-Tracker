@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { comparePassword, signJWT, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { recordCheckInOnLogin } from "@/lib/attendance";
 
 export async function POST(req: NextRequest) {
   try {
@@ -48,6 +49,15 @@ export async function POST(req: NextRequest) {
       role: user.role,
       isActive: user.isActive,
     });
+
+    // Automatically record employee check-in time on login
+    if (user.role === "EMPLOYEE") {
+      try {
+        await recordCheckInOnLogin(user._id.toString());
+      } catch (attErr) {
+        console.error("Auto check-in error:", attErr);
+      }
+    }
 
     const redirectTo =
       user.role === "ADMIN" ? "/admin/dashboard" : "/employee/dashboard";
