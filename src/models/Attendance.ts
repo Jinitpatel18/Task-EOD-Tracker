@@ -1,12 +1,18 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
+export type AttendanceStatus = "Present" | "Half Day" | "Leave" | "Absent";
+
 export interface IAttendance extends Document {
   employee: mongoose.Types.ObjectId;
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD (IST)
   checkInTime: string | null; // HH:MM (24h)
   checkOutTime: string | null; // HH:MM (24h)
-  status: "Present" | "Leave" | "Absent";
-  hoursWorked: number;
+  status: AttendanceStatus;
+  hoursWorked: number; // net hours after deducting breakMinutes
+  breakMinutes: number;
+  activeBreakStartAt: Date | null;
+  lastActiveAt: Date | null;
+  autoCheckedOut: boolean;
   note?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -35,12 +41,28 @@ const AttendanceSchema = new Schema<IAttendance>(
     },
     status: {
       type: String,
-      enum: ["Present", "Leave", "Absent"],
+      enum: ["Present", "Half Day", "Leave", "Absent"],
       default: "Present",
     },
     hoursWorked: {
       type: Number,
       default: 0,
+    },
+    breakMinutes: {
+      type: Number,
+      default: 0,
+    },
+    activeBreakStartAt: {
+      type: Date,
+      default: null,
+    },
+    lastActiveAt: {
+      type: Date,
+      default: null,
+    },
+    autoCheckedOut: {
+      type: Boolean,
+      default: false,
     },
     note: {
       type: String,
@@ -51,13 +73,6 @@ const AttendanceSchema = new Schema<IAttendance>(
 );
 
 AttendanceSchema.index({ employee: 1, date: 1 }, { unique: true });
-
-AttendanceSchema.pre<IAttendance>("save", function (next) {
-  if (this.checkInTime && this.checkOutTime && this.status !== "Leave") {
-    this.status = "Present";
-  }
-  next();
-});
 
 export const Attendance: Model<IAttendance> =
   mongoose.models.Attendance ||

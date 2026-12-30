@@ -6,6 +6,7 @@ import { EodReportItem } from "@/models/EodReportItem";
 import { getSessionUser } from "@/lib/auth";
 import { isDoneStatus } from "@/lib/workflow";
 import { logActivity } from "@/lib/activity";
+import { notifyAdmins } from "@/lib/notifications";
 
 // GET /api/employee/eod - Get EOD report for a given date + available assigned tasks
 export async function GET(req: NextRequest) {
@@ -183,6 +184,15 @@ export async function POST(req: NextRequest) {
           from: previousStatus,
           to: it.status,
           message: `moved this issue from ${previousStatus} to ${it.status} in the EOD report for ${reportDate}`,
+        });
+      }
+
+      if (it.status === "Blocked" || (it.blockers && it.blockers.trim() && it.blockers.trim().toLowerCase() !== "none")) {
+        await notifyAdmins({
+          type: "BLOCKER",
+          title: `EOD Blocker: ${issue.key}`,
+          message: `${user.name} reported a blocker on "${issue.title}": ${it.blockers?.trim() || "Marked Blocked"}`,
+          link: "/admin/eod",
         });
       }
     }

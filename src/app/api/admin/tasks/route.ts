@@ -8,6 +8,7 @@ import { nextIssueKey } from "@/lib/keys";
 import { logActivity } from "@/lib/activity";
 import { isDoneStatus } from "@/lib/workflow";
 import { serializeIssue } from "@/lib/serialize";
+import { createNotification } from "@/lib/notifications";
 
 /** Legacy admin endpoints can create issues without a project — fall back to the first project. */
 async function resolveProject(projectKey?: string) {
@@ -174,6 +175,14 @@ export async function POST(req: NextRequest) {
       action: "created",
       message: `created ${issue.key}`,
       meta: { key, title: issue.title },
+    });
+
+    await createNotification({
+      recipientId: String(assignedTo),
+      type: "TASK_ASSIGNED",
+      title: `New Task Assigned: ${issue.key}`,
+      message: `${admin.name} assigned "${issue.title}" (${priority} priority).`,
+      link: "/employee/tasks",
     });
 
     if (parentKey) {

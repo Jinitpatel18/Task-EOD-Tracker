@@ -1,13 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Attendance } from "@/models/Attendance";
+import { User } from "@/models/User";
 import { getSessionUser } from "@/lib/auth";
 import {
-  calculateHoursWorked,
+  calculateNetHoursWorked,
+  finalizeStaleSessions,
   getCurrentTimeHHMM,
   getTodayDateKey,
+  resolveWorkStatus,
   syncAutoLeaveForDate,
 } from "@/lib/attendance";
+
+function serializeAttendance(r: any) {
+  return {
+    id: String(r._id),
+    date: r.date,
+    checkInTime: r.checkInTime,
+    checkOutTime: r.checkOutTime,
+    status: r.status,
+    hoursWorked: r.hoursWorked ?? 0,
+    breakMinutes: r.breakMinutes ?? 0,
+    isOnBreak: Boolean(r.activeBreakStartAt),
+    autoCheckedOut: Boolean(r.autoCheckedOut),
+    note: r.note || "",
+  };
+}
 
 // GET /api/employee/attendance - Fetch employee's attendance history + today's record
 export async function GET(req: NextRequest) {
@@ -20,7 +38,9 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
 
     const today = getTodayDateKey();
-    // Sync auto-leave for yesterday so missed check-ins appear as Leave
+    await finalizeStaleSessions(user.userId);
+
+    // Sync auto-leave for yesterday (skips weekends automatically)
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     await syncAutoLeaveForDate(getTodayDateKey(yesterday));
@@ -33,7 +53,10 @@ export async function GET(req: NextRequest) {
     if (dateParam) {
       filter.date = dateParam;
     }
-    if (statusFilter && ["Present", "Leave", "Absent"].includes(statusFilter)) {
+    if (
+      statusFilter &&
+      ["Present", "Half Day", "Leave", "Absent"].includes(statusFilter)
+    ) {
       filter.status = statusFilter;
     }
 
@@ -44,26 +67,8 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       today,
-      todayRecord: todayRecord
-        ? {
-            id: String(todayRecord._id),
-            date: todayRecord.date,
-            checkInTime: todayRecord.checkInTime,
-            checkOutTime: todayRecord.checkOutTime,
-            status: todayRecord.status,
-            hoursWorked: todayRecord.hoursWorked,
-            note: todayRecord.note || "",
-          }
-        : null,
-      records: records.map((r) => ({
-        id: String(r._id),
-        date: r.date,
-        checkInTime: r.checkInTime,
-        checkOutTime: r.checkOutTime,
-        status: r.status,
-        hoursWorked: r.hoursWorked,
-        note: r.note || "",
-      })),
+      todayRecord: todayRecord ? serializeAttendance(todayRecord) : null,
+      records: records.map(serializeAttendance),
     });
   } catch (error) {
     console.error("Error fetching attendance:", error);
@@ -74,7 +79,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/employee/attendance - Perform checkin, checkout, or mark leave
+// POST /api/employee/attendance - checkin, checkout, start_break, end_break, or leave
 export async function POST(req: NextRequest) {
   try {
     const user = await getSessionUser();
@@ -87,11 +92,16 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { action, note = "", date } = body;
     const targetDate = date || getTodayDateKey();
-    const nowTime = getCurrentTimeHHMM();
+    const now = new Date();
+    const nowTime = getCurrentTimeHHMM(now);
 
-    if (!["checkin", "checkout", "leave"].includes(action)) {
+    if (
+      !["checkin", "checkout", "start_break", "end_break", "leave"].includes(
+        action
+      )
+    ) {
       return NextResponse.json(
-        { error: "Invalid action. Must be checkin, checkout, or leave." },
+        { error: "Invalid action." },
         { status: 400 }
       );
     }
@@ -110,6 +120,10 @@ export async function POST(req: NextRequest) {
           checkOutTime: null,
           status: "Present",
           hoursWorked: 0,
+          breakMinutes: 0,
+          activeBreakStartAt: null,
+          lastActiveAt: now,
+          autoCheckedOut: false,
           note: note || "Checked in",
         });
       } else {
@@ -117,14 +131,88 @@ export async function POST(req: NextRequest) {
           record.checkInTime = nowTime;
         }
         record.status = "Present";
+        record.lastActiveAt = now;
         if (note) record.note = note;
         await record.save();
       }
 
+      await User.updateOne(
+        { _id: user.userId },
+        { $set: { presenceStatus: "Available", presenceUpdatedAt: now } }
+      );
+
       return NextResponse.json({
         success: true,
         message: `Checked in at ${record.checkInTime}`,
-        record,
+        record: serializeAttendance(record),
+      });
+    }
+
+    if (action === "start_break") {
+      const record = await Attendance.findOne({
+        employee: user.userId,
+        date: targetDate,
+      });
+
+      if (!record || !record.checkInTime || record.checkOutTime) {
+        return NextResponse.json(
+          { error: "You must be actively checked in to start a break." },
+          { status: 400 }
+        );
+      }
+
+      if (record.activeBreakStartAt) {
+        return NextResponse.json(
+          { error: "Break is already active." },
+          { status: 400 }
+        );
+      }
+
+      record.activeBreakStartAt = now;
+      record.lastActiveAt = now;
+      await record.save();
+      await User.updateOne(
+        { _id: user.userId },
+        { $set: { presenceStatus: "On Break", presenceUpdatedAt: now } }
+      );
+
+      return NextResponse.json({
+        success: true,
+        message: `Break started at ${nowTime}`,
+        record: serializeAttendance(record),
+      });
+    }
+
+    if (action === "end_break") {
+      const record = await Attendance.findOne({
+        employee: user.userId,
+        date: targetDate,
+      });
+
+      if (!record || !record.activeBreakStartAt) {
+        return NextResponse.json(
+          { error: "No active break found." },
+          { status: 400 }
+        );
+      }
+
+      const breakMins = Math.max(
+        1,
+        Math.round((now.getTime() - record.activeBreakStartAt.getTime()) / 60000)
+      );
+      record.breakMinutes = (record.breakMinutes || 0) + breakMins;
+      record.activeBreakStartAt = null;
+      record.lastActiveAt = now;
+      await record.save();
+      await User.updateOne(
+        { _id: user.userId },
+        { $set: { presenceStatus: "Available", presenceUpdatedAt: now } }
+      );
+
+      return NextResponse.json({
+        success: true,
+        message: `Break ended (+${breakMins}m, total ${record.breakMinutes}m)`,
+        record: serializeAttendance(record),
       });
     }
 
@@ -141,16 +229,37 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      if (record.activeBreakStartAt) {
+        const breakMins = Math.max(
+          0,
+          Math.round(
+            (now.getTime() - record.activeBreakStartAt.getTime()) / 60000
+          )
+        );
+        record.breakMinutes = (record.breakMinutes || 0) + breakMins;
+        record.activeBreakStartAt = null;
+      }
+
       record.checkOutTime = nowTime;
-      record.hoursWorked = calculateHoursWorked(record.checkInTime, nowTime);
-      record.status = "Present";
+      record.lastActiveAt = now;
+      record.autoCheckedOut = false;
+      record.hoursWorked = calculateNetHoursWorked(
+        record.checkInTime,
+        nowTime,
+        record.breakMinutes || 0
+      );
+      record.status = resolveWorkStatus(record.hoursWorked);
       if (note) record.note = note;
       await record.save();
+      await User.updateOne(
+        { _id: user.userId },
+        { $set: { presenceStatus: "Offline", presenceUpdatedAt: now } }
+      );
 
       return NextResponse.json({
         success: true,
-        message: `Checked out at ${nowTime} (${record.hoursWorked}h worked)`,
-        record,
+        message: `Checked out at ${nowTime} (${record.hoursWorked}h net worked — ${record.status})`,
+        record: serializeAttendance(record),
       });
     }
 
@@ -163,6 +272,9 @@ export async function POST(req: NextRequest) {
           checkInTime: null,
           checkOutTime: null,
           hoursWorked: 0,
+          breakMinutes: 0,
+          activeBreakStartAt: null,
+          autoCheckedOut: false,
           note: note || "Marked as Leave",
         },
       },
@@ -172,7 +284,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: `Marked as Leave for ${targetDate}`,
-      record,
+      record: serializeAttendance(record),
     });
   } catch (error) {
     console.error("Error updating attendance:", error);

@@ -1,6 +1,12 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
 export type UserRole = "ADMIN" | "EMPLOYEE";
+export type PresenceStatus =
+  | "Available"
+  | "In Focus"
+  | "In a Meeting"
+  | "On Break"
+  | "Offline";
 
 export interface IUser extends Document {
   _id: mongoose.Types.ObjectId;
@@ -9,6 +15,9 @@ export interface IUser extends Document {
   passwordHash: string;
   role: UserRole;
   isActive: boolean;
+  presenceStatus: PresenceStatus;
+  presenceNote: string;
+  presenceUpdatedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -41,6 +50,20 @@ const UserSchema = new Schema<IUser>(
       type: Boolean,
       default: true,
     },
+    presenceStatus: {
+      type: String,
+      enum: ["Available", "In Focus", "In a Meeting", "On Break", "Offline"],
+      default: "Offline",
+    },
+    presenceNote: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    presenceUpdatedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -50,4 +73,3 @@ const UserSchema = new Schema<IUser>(
 // Prevent mongoose model overwrite error during Next.js hot reload
 export const User: Model<IUser> =
   mongoose.models.User || mongoose.model<IUser>("User", UserSchema);
-

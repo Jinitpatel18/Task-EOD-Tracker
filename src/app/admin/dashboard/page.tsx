@@ -14,8 +14,11 @@ import {
   PlusCircle,
   ArrowRight,
   TrendingUp,
+  BellRing,
+  Coffee,
 } from "lucide-react";
 import { format } from "date-fns";
+import { toast } from "sonner";
 
 interface AdminStats {
   totalEmployees: number;
@@ -39,15 +42,65 @@ interface RecentTask {
   dueDate: string;
 }
 
+interface DigestData {
+  date: string;
+  totalEmployees: number;
+  checkedInCount: number;
+  onBreakCount: number;
+  onLeaveCount: number;
+  eodSubmittedCount: number;
+  eodPendingEmployees: Array<{ id: string; name: string; email: string }>;
+  pendingLeaveCount: number;
+  blockers: Array<{
+    id: string;
+    key: string;
+    title: string;
+    priority: string;
+    assigneeName: string;
+    blockedHours: number;
+    comment: string;
+  }>;
+}
+
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [recentTasks, setRecentTasks] = useState<RecentTask[]>([]);
+  const [digest, setDigest] = useState<DigestData | null>(null);
+  const [nudging, setNudging] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchStats();
     fetchRecentTasks();
+    fetchDigest();
   }, []);
+
+  const fetchDigest = async () => {
+    try {
+      const res = await fetch("/api/admin/digest");
+      const data = await res.json();
+      if (res.ok) setDigest(data);
+    } catch (err) {
+      console.error("Failed to fetch digest", err);
+    }
+  };
+
+  const handleNudgeEods = async () => {
+    try {
+      setNudging(true);
+      const res = await fetch("/api/admin/digest", { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success(data.message || "Reminders sent");
+      } else {
+        toast.error(data.error || "Failed to send reminders");
+      }
+    } catch {
+      toast.error("Network error sending reminders");
+    } finally {
+      setNudging(false);
+    }
+  };
 
   const fetchStats = async () => {
     try {
@@ -319,6 +372,132 @@ export default function AdminDashboardPage() {
           </div>
         </Link>
       </div>
+
+      {/* WFH Daily Digest & Blocker SLA Panel */}
+      {digest && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Today's WFH Pulse & EOD Compliance */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  WFH Daily Digest ({digest.date})
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Live attendance &amp; EOD compliance snapshot
+                </p>
+              </div>
+              <button
+                onClick={handleNudgeEods}
+                disabled={nudging || digest.eodPendingEmployees.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-500 disabled:opacity-50"
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                {nudging ? "Sending..." : "Nudge Pending EODs"}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3">
+                <p className="text-[11px] font-semibold text-emerald-700">Checked In</p>
+                <p className="text-xl font-extrabold text-emerald-900 mt-1">
+                  {digest.checkedInCount}/{digest.totalEmployees}
+                </p>
+              </div>
+              <div className="rounded-xl bg-amber-50 border border-amber-100 p-3">
+                <p className="text-[11px] font-semibold text-amber-700 flex items-center gap-1">
+                  <Coffee className="h-3 w-3" /> On Break
+                </p>
+                <p className="text-xl font-extrabold text-amber-900 mt-1">
+                  {digest.onBreakCount}
+                </p>
+              </div>
+              <div className="rounded-xl bg-blue-50 border border-blue-100 p-3">
+                <p className="text-[11px] font-semibold text-blue-700">EOD Submitted</p>
+                <p className="text-xl font-extrabold text-blue-900 mt-1">
+                  {digest.eodSubmittedCount}
+                </p>
+              </div>
+              <div className="rounded-xl bg-purple-50 border border-purple-100 p-3">
+                <p className="text-[11px] font-semibold text-purple-700">Leave Pending</p>
+                <p className="text-xl font-extrabold text-purple-900 mt-1">
+                  {digest.pendingLeaveCount}
+                </p>
+              </div>
+            </div>
+
+            {digest.eodPendingEmployees.length > 0 && (
+              <div className="pt-2 border-t border-slate-100">
+                <p className="text-xs font-semibold text-slate-600 mb-2">
+                  Checked in today, EOD pending ({digest.eodPendingEmployees.length}):
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {digest.eodPendingEmployees.map((emp) => (
+                    <span
+                      key={emp.id}
+                      className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium"
+                    >
+                      {emp.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Active Blockers & SLA Panel */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <AlertOctagon className="h-5 w-5 text-rose-600" />
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    Active Blockers &amp; SLA
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Blocked tasks ordered by longest wait time
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/admin/tasks?status=Blocked"
+                className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+              >
+                View all
+              </Link>
+            </div>
+
+            {digest.blockers.length === 0 ? (
+              <div className="p-6 rounded-xl bg-emerald-50/60 border border-emerald-100 text-center text-xs font-medium text-emerald-800">
+                Zero active blockers right now — team is unblocked!
+              </div>
+            ) : (
+              <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                {digest.blockers.map((b) => (
+                  <div
+                    key={b.id}
+                    className="p-3 rounded-xl border border-rose-100 bg-rose-50/40 flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">
+                        {b.key ? `${b.key}: ` : ""}
+                        {b.title}
+                      </p>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        Assignee: <strong>{b.assigneeName}</strong>
+                        {b.comment ? ` • ${b.comment}` : ""}
+                      </p>
+                    </div>
+                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-bold">
+                      Blocked {b.blockedHours}h
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Recent Tasks Section */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">

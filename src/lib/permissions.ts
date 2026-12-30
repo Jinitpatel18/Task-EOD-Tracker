@@ -29,7 +29,7 @@ export function accessLevelFor(
   if (!user) return null;
   if (user.role === "ADMIN") return "ADMIN";
   const member = project.members.find(
-    (m) => String((m.user as any)._id ?? m.user) === user.userId
+    (m) => m.user && String((m.user as any)._id ?? m.user) === user.userId
   );
   return member ? member.role : null;
 }

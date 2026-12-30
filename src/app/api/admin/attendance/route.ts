@@ -4,8 +4,10 @@ import { Attendance } from "@/models/Attendance";
 import { User } from "@/models/User";
 import { getSessionUser } from "@/lib/auth";
 import {
-  calculateHoursWorked,
+  calculateNetHoursWorked,
+  finalizeStaleSessions,
   getTodayDateKey,
+  isWeekendDateKey,
   syncAutoLeaveForDate,
 } from "@/lib/attendance";
 
@@ -31,18 +33,22 @@ export async function GET(req: NextRequest) {
     const employeeFilter = searchParams.get("employeeId") || "all";
     const statusFilter = searchParams.get("status") || "all";
 
-    // Auto-mark Leave for past dates (< today) where active employees never checked in
+    // Auto-close any stale sessions from previous days before summarizing
+    await finalizeStaleSessions();
+
+    // Auto-mark Leave for past working days (< today, skipping weekends)
     if (selectedDate < today) {
       await syncAutoLeaveForDate(selectedDate);
     }
 
-    // Also sync yesterday so recent logs are accurate
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     await syncAutoLeaveForDate(getTodayDateKey(yesterday));
 
+    const isWeekend = isWeekendDateKey(selectedDate);
+
     const employees = await User.find({ role: "EMPLOYEE", isActive: true })
-      .select("_id name email createdAt")
+      .select("_id name email createdAt presenceStatus presenceNote")
       .sort({ name: 1 })
       .lean();
 
@@ -61,30 +67,48 @@ export async function GET(req: NextRequest) {
             employeeId: empId,
             name: emp.name,
             email: emp.email,
+            presenceStatus: emp.presenceStatus || "Offline",
+            presenceNote: emp.presenceNote || "",
             date: selectedDate,
             checkInTime: rec.checkInTime,
             checkOutTime: rec.checkOutTime,
+            breakMinutes: rec.breakMinutes ?? 0,
+            isOnBreak: Boolean(rec.activeBreakStartAt),
+            autoCheckedOut: Boolean(rec.autoCheckedOut),
             hoursWorked: rec.hoursWorked ?? 0,
-            status: rec.status as "Present" | "Leave" | "Absent",
+            status: rec.status as "Present" | "Half Day" | "Leave" | "Absent",
             note: rec.note || "",
           };
         }
+
+        const fallbackStatus = isWeekend
+          ? "Weekend"
+          : selectedDate < today
+          ? "Leave"
+          : "Not Checked In";
 
         return {
           employeeId: empId,
           name: emp.name,
           email: emp.email,
+          presenceStatus: emp.presenceStatus || "Offline",
+          presenceNote: emp.presenceNote || "",
           date: selectedDate,
           checkInTime: null,
           checkOutTime: null,
+          breakMinutes: 0,
+          isOnBreak: false,
+          autoCheckedOut: false,
           hoursWorked: 0,
-          status: (selectedDate < today ? "Leave" : "Not Checked In") as
+          status: fallbackStatus as
             | "Leave"
-            | "Not Checked In",
-          note:
-            selectedDate < today
-              ? "Auto-marked Leave (No check-in)"
-              : "Has not checked in yet today",
+            | "Not Checked In"
+            | "Weekend",
+          note: isWeekend
+            ? "Weekend (Non-working day)"
+            : selectedDate < today
+            ? "Auto-marked Leave (No check-in)"
+            : "Has not checked in yet today",
         };
       })
       .filter((row) => {
@@ -99,6 +123,7 @@ export async function GET(req: NextRequest) {
 
     // Summary counts for the selected date (across all active employees)
     let presentCount = 0;
+    let halfDayCount = 0;
     let leaveCount = 0;
     let absentCount = 0;
     let notCheckedInCount = 0;
@@ -108,24 +133,24 @@ export async function GET(req: NextRequest) {
       const rec = recordByEmployee.get(String(emp._id));
       if (rec) {
         if (rec.status === "Present") presentCount++;
+        else if (rec.status === "Half Day") halfDayCount++;
         else if (rec.status === "Leave") leaveCount++;
         else if (rec.status === "Absent") absentCount++;
         totalHours += rec.hoursWorked || 0;
-      } else if (selectedDate < today) {
+      } else if (!isWeekend && selectedDate < today) {
         leaveCount++;
-      } else {
+      } else if (!isWeekend) {
         notCheckedInCount++;
       }
     }
 
-    // Recent logs across employees (for quick HR history view)
     const logFilter: Record<string, any> = {};
     if (employeeFilter !== "all") {
       logFilter.employee = employeeFilter;
     }
     if (
       statusFilter !== "all" &&
-      ["Present", "Leave", "Absent"].includes(statusFilter)
+      ["Present", "Half Day", "Leave", "Absent"].includes(statusFilter)
     ) {
       logFilter.status = statusFilter;
     }
@@ -133,15 +158,17 @@ export async function GET(req: NextRequest) {
     const recentLogs = await Attendance.find(logFilter)
       .populate("employee", "name email")
       .sort({ date: -1, updatedAt: -1 })
-      .limit(50)
+      .limit(100)
       .lean();
 
     return NextResponse.json({
       today,
       selectedDate,
+      isWeekend,
       summary: {
         totalEmployees: employees.length,
         presentCount,
+        halfDayCount,
         leaveCount,
         absentCount,
         notCheckedInCount,
@@ -161,6 +188,9 @@ export async function GET(req: NextRequest) {
         date: r.date,
         checkInTime: r.checkInTime,
         checkOutTime: r.checkOutTime,
+        breakMinutes: r.breakMinutes ?? 0,
+        isOnBreak: Boolean(r.activeBreakStartAt),
+        autoCheckedOut: Boolean(r.autoCheckedOut),
         hoursWorked: r.hoursWorked ?? 0,
         status: r.status,
         note: r.note || "",
@@ -191,22 +221,34 @@ export async function PATCH(req: NextRequest) {
 
     await connectToDatabase();
 
-    const { employeeId, date, status, checkInTime, checkOutTime, note } =
-      await req.json();
+    const {
+      employeeId,
+      date,
+      status,
+      checkInTime,
+      checkOutTime,
+      breakMinutes = 0,
+      note,
+    } = await req.json();
 
-    if (!employeeId || !date || !["Present", "Leave", "Absent"].includes(status)) {
+    if (
+      !employeeId ||
+      !date ||
+      !["Present", "Half Day", "Leave", "Absent"].includes(status)
+    ) {
       return NextResponse.json(
         { error: "Valid employeeId, date, and status are required" },
         { status: 400 }
       );
     }
 
-    const finalCheckIn = status === "Present" ? checkInTime || null : null;
-    const finalCheckOut = status === "Present" ? checkOutTime || null : null;
-    const hoursWorked =
-      status === "Present"
-        ? calculateHoursWorked(finalCheckIn, finalCheckOut)
-        : 0;
+    const isWorkStatus = status === "Present" || status === "Half Day";
+    const finalCheckIn = isWorkStatus ? checkInTime || null : null;
+    const finalCheckOut = isWorkStatus ? checkOutTime || null : null;
+    const finalBreak = isWorkStatus ? Math.max(0, Number(breakMinutes) || 0) : 0;
+    const hoursWorked = isWorkStatus
+      ? calculateNetHoursWorked(finalCheckIn, finalCheckOut, finalBreak)
+      : 0;
 
     const updated = await Attendance.findOneAndUpdate(
       { employee: employeeId, date },
@@ -215,8 +257,11 @@ export async function PATCH(req: NextRequest) {
           status,
           checkInTime: finalCheckIn,
           checkOutTime: finalCheckOut,
+          breakMinutes: finalBreak,
+          activeBreakStartAt: null,
+          autoCheckedOut: false,
           hoursWorked,
-          note: note ?? (status === "Leave" ? "Marked Leave by HR/Admin" : ""),
+          note: note ?? `Marked ${status} by Admin/HR`,
         },
       },
       { new: true, upsert: true }

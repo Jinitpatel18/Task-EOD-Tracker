@@ -50,6 +50,11 @@ export async function POST(req: NextRequest) {
       isActive: user.isActive,
     });
 
+    // Update live presence status to Available
+    user.presenceStatus = "Available";
+    user.presenceUpdatedAt = new Date();
+    await user.save();
+
     // Automatically record employee check-in time on login
     if (user.role === "EMPLOYEE") {
       try {

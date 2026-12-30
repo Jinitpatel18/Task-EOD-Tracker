@@ -4,6 +4,7 @@ import { Issue } from "@/models/Issue";
 import { Project } from "@/models/Project";
 import { getSessionUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
+import { notifyAdmins } from "@/lib/notifications";
 import { isDoneStatus } from "@/lib/workflow";
 import { serializeIssue } from "@/lib/serialize";
 
@@ -107,6 +108,14 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
           action: "updated",
           field: "comment",
           message: "left a progress note",
+        });
+      }
+      if (status === "Blocked") {
+        await notifyAdmins({
+          type: "BLOCKER",
+          title: `Task Blocked: ${issue.key}`,
+          message: `${user.name} marked "${issue.title}" as Blocked.${issue.comment ? ` Note: ${issue.comment}` : ""}`,
+          link: "/admin/dashboard",
         });
       }
     }

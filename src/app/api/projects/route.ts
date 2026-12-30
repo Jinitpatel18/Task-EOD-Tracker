@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Only admins can create projects" }, { status: 403 });
     }
 
-    const { name, key, description = "" } = await req.json();
+    const { name, key, description = "", memberIds = [] } = await req.json();
     if (!name || !key) {
       return NextResponse.json({ error: "Project name and key are required" }, { status: 400 });
     }
@@ -81,7 +81,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Project key ${normalizedKey} is already in use` }, { status: 409 });
     }
 
-    const employees = await User.find({ role: "EMPLOYEE", isActive: true }).select("_id").lean();
+    const requestedIds = Array.isArray(memberIds)
+      ? memberIds.map((id: any) => String(id)).filter((id) => id !== user.userId)
+      : [];
+
+    const selectedEmployees = requestedIds.length
+      ? await User.find({ _id: { $in: requestedIds }, isActive: true })
+          .select("_id")
+          .lean()
+      : [];
 
     const project = await Project.create({
       name: String(name).trim(),
@@ -90,9 +98,7 @@ export async function POST(req: NextRequest) {
       lead: user.userId,
       members: [
         { user: user.userId, role: "ADMIN" },
-        ...employees
-          .filter((e) => String(e._id) !== user.userId)
-          .map((e) => ({ user: e._id, role: "MEMBER" as const })),
+        ...selectedEmployees.map((e) => ({ user: e._id, role: "MEMBER" as const })),
       ],
     });
 
