@@ -2,7 +2,17 @@
 
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckSquare, Lock, Mail, ArrowRight, AlertCircle } from "lucide-react";
+import {
+  CheckSquare,
+  Lock,
+  Mail,
+  ArrowRight,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Sparkles,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 
 function LoginForm() {
@@ -13,6 +23,7 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState(
     errorParam === "account_deactivated"
@@ -46,35 +57,47 @@ function LoginForm() {
       router.push(targetUrl);
       router.refresh();
     } catch {
-      setErrorMessage("Network error. Please verify MongoDB is running and try again.");
+      setErrorMessage("Network error. Please verify your connection and try again.");
       toast.error("Network or server connection error");
       setLoading(false);
     }
   };
 
-
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+    <div className="relative min-h-screen overflow-hidden bg-slate-950 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+      {/* Ambient Background Orbs */}
+      <div className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-indigo-600/25 blur-3xl" />
+      <div className="pointer-events-none absolute top-1/3 -right-32 h-96 w-96 rounded-full bg-violet-600/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-32 left-1/3 h-80 w-80 rounded-full bg-sky-500/15 blur-3xl" />
+
+      <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md">
         {/* App Logo */}
         <div className="flex justify-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-xl shadow-indigo-500/20">
-            <CheckSquare className="h-8 w-8" />
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 text-white shadow-2xl shadow-indigo-500/30 ring-1 ring-white/20">
+            <CheckSquare className="h-7 w-7" />
           </div>
         </div>
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-white tracking-tight">
-          Team Task & EOD Tracker
+
+        <div className="mt-5 flex justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/20 bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold text-indigo-300">
+            <Sparkles className="h-3 w-3" />
+            WFH Workspace &amp; EOD Suite
+          </span>
+        </div>
+
+        <h2 className="mt-3 text-center text-3xl font-extrabold text-white tracking-tight">
+          Welcome back
         </h2>
-        <p className="mt-2 text-center text-sm text-slate-400">
-          Role-Based Daily Progress & Task Management
+        <p className="mt-1.5 text-center text-sm text-slate-400">
+          Sign in to manage tasks, attendance &amp; daily EOD reports
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-slate-800 border border-slate-700/80 py-8 px-6 shadow-2xl rounded-3xl sm:px-10">
+      <div className="relative z-10 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="bg-slate-900/75 backdrop-blur-xl border border-white/10 py-8 px-6 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65)] rounded-3xl sm:px-10">
           {errorMessage && (
-            <div className="mb-6 p-4 rounded-xl bg-red-950/50 border border-red-800 text-red-200 text-xs flex items-start gap-2.5">
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
+            <div className="mb-6 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
               <span>{errorMessage}</span>
             </div>
           )}
@@ -87,7 +110,7 @@ function LoginForm() {
               >
                 Work Email
               </label>
-              <div className="mt-1.5 relative rounded-xl shadow-xs">
+              <div className="mt-1.5 relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                   <Mail className="h-4 w-4" />
                 </div>
@@ -99,7 +122,7 @@ function LoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@company.com"
-                  className="block w-full pl-10 pr-3 py-2.5 bg-slate-900/80 border border-slate-700 rounded-xl text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
+                  className="block w-full pl-10 pr-3.5 py-2.5 bg-slate-950/70 border border-slate-700/80 rounded-xl text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-400 transition-all"
                 />
               </div>
             </div>
@@ -111,36 +134,45 @@ function LoginForm() {
               >
                 Password
               </label>
-              <div className="mt-1.5 relative rounded-xl shadow-xs">
+              <div className="mt-1.5 relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                   <Lock className="h-4 w-4" />
                 </div>
                 <input
                   id="password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="block w-full pl-10 pr-3 py-2.5 bg-slate-900/80 border border-slate-700 rounded-xl text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
+                  className="block w-full pl-10 pr-10 py-2.5 bg-slate-950/70 border border-slate-700/80 rounded-xl text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-400 transition-all"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-300 transition-colors"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl shadow-md text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 transition-colors"
+              className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-xl shadow-lg shadow-indigo-600/25 text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 focus:ring-indigo-500 disabled:opacity-50 transition-all"
             >
-              {loading ? "Authenticating..." : "Sign In"}
+              {loading ? "Signing in..." : "Sign In to Workspace"}
               {!loading && <ArrowRight className="h-4 w-4" />}
             </button>
           </form>
         </div>
 
-        <p className="mt-4 text-center text-xs text-slate-500">
-          Protected with bcrypt hashing & HTTP-only JWT session cookies.
+        <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
+          <ShieldCheck className="h-3.5 w-3.5 text-indigo-400/80" />
+          <span>Secured with bcrypt &amp; HTTP-only JWT sessions</span>
         </p>
       </div>
     </div>
@@ -149,9 +181,8 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-900" />}>
+    <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
       <LoginForm />
     </Suspense>
   );
 }
-

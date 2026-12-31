@@ -257,7 +257,7 @@ function TasksContent() {
                         {(() => {
                           const sc = getStatusConfig(currentViewTask.status);
                           return (
-                            <span className={`text-xs font-bold px-3 py-1 rounded-md ${sc.bg} ${sc.text}`}>
+                            <span className={`inline-flex items-center whitespace-nowrap text-xs font-bold px-3 py-1 rounded-full ${sc.bg} ${sc.text}`}>
                               {currentViewTask.status}
                             </span>
                           );

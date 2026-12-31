@@ -11,9 +11,9 @@ export default async function WorkspaceLayout({
   if (!user) redirect("/login?from=/projects");
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen">
       <WorkspaceNav name={user.name} email={user.email} role={user.role} />
-      <main className="mx-auto w-full max-w-[1400px] px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6">{children}</main>
     </div>
   );
 }

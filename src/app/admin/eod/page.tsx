@@ -165,9 +165,12 @@ function AdminEodContent() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="pro-card p-6 bg-gradient-to-r from-white via-white to-indigo-50/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 mb-2">
+            Daily Progress Log
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             End-of-Day (EOD) Reports
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -177,15 +180,15 @@ function AdminEodContent() {
 
         {/* Quick Metrics Badge */}
         <div className="flex items-center gap-3">
-          <div className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center gap-2 text-xs">
+          <div className="px-4 py-2.5 rounded-xl bg-white border border-slate-200/80 shadow-xs flex items-center gap-2 text-xs whitespace-nowrap">
             <span className="text-slate-500 font-medium">Total Logged:</span>
-            <span className="font-bold text-indigo-600 text-sm">
+            <span className="font-extrabold text-indigo-600 text-sm">
               {totalLoggedHours.toFixed(1)} hrs
             </span>
           </div>
-          <div className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center gap-2 text-xs">
+          <div className="px-4 py-2.5 rounded-xl bg-white border border-slate-200/80 shadow-xs flex items-center gap-2 text-xs whitespace-nowrap">
             <span className="text-slate-500 font-medium">Submissions:</span>
-            <span className="font-bold text-slate-900 text-sm">
+            <span className="font-extrabold text-slate-900 text-sm">
               {reports.length}
             </span>
           </div>
@@ -385,7 +388,7 @@ function AdminEodContent() {
 
                               <div className="flex items-center gap-2 self-start sm:self-auto">
                                 <span
-                                  className={`text-xs font-bold px-2.5 py-0.5 rounded-md ${getStatusBadgeClass(
+                                  className={`inline-flex items-center whitespace-nowrap text-xs font-bold px-2.5 py-0.5 rounded-full ${getStatusBadgeClass(
                                     item.status
                                   )}`}
                                 >

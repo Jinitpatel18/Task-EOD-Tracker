@@ -218,14 +218,14 @@ export default function Sidebar({ role, userName, userEmail }: SidebarProps) {
       <div className="shrink-0">
         <div className="flex items-center justify-between gap-2 px-2 py-3 border-b border-slate-200">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-200">
-              <CheckSquare className="h-6 w-6" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25 ring-1 ring-indigo-500/20">
+              <CheckSquare className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-base font-bold text-slate-900 leading-tight truncate">
-                Task & EOD
+              <h1 className="text-base font-extrabold text-slate-900 leading-tight truncate tracking-tight">
+                TaskPulse
               </h1>
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-[11px] font-medium text-slate-500">
                 {role === "ADMIN" ? "Admin Workspace" : "Employee Portal"}
               </span>
             </div>
@@ -300,10 +300,10 @@ export default function Sidebar({ role, userName, userEmail }: SidebarProps) {
               key={link.href}
               href={link.href}
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
                 isActive
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20"
+                  : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
               }`}
             >
               <Icon className={`h-4 w-4 ${isActive ? "text-white" : "text-slate-400"}`} />
@@ -325,10 +325,10 @@ export default function Sidebar({ role, userName, userEmail }: SidebarProps) {
               key={link.href}
               href={link.href}
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
                 isActive
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20"
+                  : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
               }`}
             >
               <Icon className={`h-4.5 w-4.5 ${isActive ? "text-white" : "text-slate-400"}`} />
@@ -368,12 +368,12 @@ export default function Sidebar({ role, userName, userEmail }: SidebarProps) {
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white z-30">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200/80 bg-white/90 backdrop-blur-xl z-30">
         {navContent}
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="lg:hidden sticky top-0 z-40 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4">
+      <header className="lg:hidden sticky top-0 z-40 flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 backdrop-blur-xl px-4">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
             <CheckSquare className="h-5 w-5" />

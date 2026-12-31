@@ -87,9 +87,12 @@ export default function EmployeeEodHistoryPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="pro-card p-6 bg-gradient-to-r from-white via-white to-indigo-50/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 mb-2">
+            Work Log Archive
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             My EOD Submission History
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -99,7 +102,7 @@ export default function EmployeeEodHistoryPage() {
 
         <Link
           href="/employee/eod"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 shadow-sm transition-colors self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-semibold hover:from-indigo-500 hover:to-violet-500 shadow-md shadow-indigo-500/20 transition-all self-start sm:self-auto"
         >
           <FilePlus className="h-4 w-4" />
           <span>New Daily EOD</span>
@@ -219,7 +222,7 @@ export default function EmployeeEodHistoryPage() {
                               </h5>
                               <div className="flex items-center gap-2">
                                 <span
-                                  className={`text-xs font-bold px-2.5 py-0.5 rounded-md ${getStatusBadgeClass(
+                                  className={`inline-flex items-center whitespace-nowrap text-xs font-bold px-2.5 py-0.5 rounded-full ${getStatusBadgeClass(
                                     item.status
                                   )}`}
                                 >

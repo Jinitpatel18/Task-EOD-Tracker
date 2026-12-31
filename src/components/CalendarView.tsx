@@ -406,7 +406,7 @@ export default function CalendarView({
                             {format(parseTaskDate(t.dueDate), "MMM dd, yyyy")}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-md font-semibold ${getStatusBadgeClass(
+                            className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full font-semibold ${getStatusBadgeClass(
                               t.status
                             )}`}
                           >
@@ -480,7 +480,7 @@ export default function CalendarView({
                             {format(parseTaskDate(t.assignedDate), "MMM dd, yyyy")}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-md font-semibold ${getStatusBadgeClass(
+                            className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full font-semibold ${getStatusBadgeClass(
                               t.status
                             )}`}
                           >

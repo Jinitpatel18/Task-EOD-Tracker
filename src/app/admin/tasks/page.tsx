@@ -298,7 +298,7 @@ function TasksContent() {
             });
             setIsCreateModalOpen(true);
           }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 shadow-sm transition-colors self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-semibold hover:from-indigo-500 hover:to-violet-500 shadow-md shadow-indigo-500/20 transition-all self-start sm:self-auto"
         >
           <PlusCircle className="h-4 w-4" />
           <span>Assign New Task</span>
@@ -306,7 +306,7 @@ function TasksContent() {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+      <div className="pro-card p-5 space-y-4">
         <form onSubmit={handleSearchSubmit} className="flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -483,9 +483,9 @@ function TasksContent() {
                       </span>
                     </td>
 
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-4 whitespace-nowrap">
                       <span
-                        className={`text-xs font-bold px-2.5 py-1 rounded-md ${getStatusBadgeClass(
+                        className={`inline-flex items-center whitespace-nowrap text-xs font-bold px-2.5 py-1 rounded-full ${getStatusBadgeClass(
                           task.status
                         )}`}
                       >

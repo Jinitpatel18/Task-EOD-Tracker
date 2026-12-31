@@ -153,27 +153,30 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-8">
       {/* Top Welcome & Quick Actions Bar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="pro-card p-6 bg-gradient-to-r from-white via-white to-indigo-50/60 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 mb-2">
+            Executive Command Center
+          </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             Admin Overview
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Real-time team task distribution and daily end-of-day submissions.
+            Real-time team task distribution, live WFH pulse, and daily EOD submissions.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/admin/tasks?action=create"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 shadow-sm transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-semibold hover:from-indigo-500 hover:to-violet-500 shadow-md shadow-indigo-500/20 transition-all"
           >
             <PlusCircle className="h-4 w-4" />
             <span>Assign Task</span>
           </Link>
           <Link
             href="/admin/employees?action=add"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 shadow-xs transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:border-slate-300 shadow-xs transition-all"
           >
             <UserPlus className="h-4 w-4 text-slate-500" />
             <span>Add Employee</span>
@@ -184,12 +187,12 @@ export default function AdminDashboardPage() {
       {/* Summary Cards Required by Prompt */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {/* Card 1: Total Employees */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-shadow">
+        <div className="pro-card-hover p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
               Total Employees
             </span>
-            <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600">
+            <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm shadow-indigo-500/20">
               <Users className="h-5 w-5" />
             </div>
           </div>
@@ -212,12 +215,12 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Card 2: Total Tasks */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-shadow">
+        <div className="pro-card-hover p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
               Total Tasks
             </span>
-            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
+            <div className="p-2.5 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-blue-500/20">
               <CheckSquare className="h-5 w-5" />
             </div>
           </div>
@@ -225,7 +228,7 @@ export default function AdminDashboardPage() {
             <span className="text-3xl font-extrabold text-slate-900">
               {loading ? "..." : stats?.totalTasks ?? 0}
             </span>
-            <span className="text-xs text-blue-600 font-semibold bg-blue-50 px-2 py-0.5 rounded-md">
+            <span className="text-xs text-blue-600 font-semibold bg-blue-50 px-2 py-0.5 rounded-md whitespace-nowrap">
               {stats?.inProgressTasks ?? 0} in progress
             </span>
           </div>
@@ -240,12 +243,12 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Card 3: Tasks Pending */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-shadow">
+        <div className="pro-card-hover p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
               Tasks Pending
             </span>
-            <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600">
+            <div className="p-2.5 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/20">
               <Clock className="h-5 w-5" />
             </div>
           </div>
@@ -270,12 +273,12 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Card 4: Tasks Completed Today */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-shadow">
+        <div className="pro-card-hover p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
               Completed Today
             </span>
-            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">
+            <div className="p-2.5 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-500/20">
               <CheckCircle2 className="h-5 w-5" />
             </div>
           </div>
@@ -564,9 +567,9 @@ export default function AdminDashboardPage() {
                         {task.priority}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-4 whitespace-nowrap">
                       <span
-                        className={`text-xs font-bold px-2.5 py-1 rounded-md ${getStatusBadgeClass(
+                        className={`inline-flex items-center whitespace-nowrap text-xs font-bold px-2.5 py-1 rounded-full ${getStatusBadgeClass(
                           task.status
                         )}`}
                       >
